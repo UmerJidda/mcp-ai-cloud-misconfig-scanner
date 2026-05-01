@@ -101,6 +101,61 @@ AWS APIs  (boto3)
 
 ---
 
+## Environment Variables
+
+All secrets and runtime configuration are passed via environment variables. **Never hard-code these values or commit them to Git.**
+
+### Server (`server.py` / `auth.py`)
+
+| Variable | Required | Description | Default (dev only) |
+|---|---|---|---|
+| `ADMIN_KEY` | **Yes** | API key that grants the `admin` role (full scan access) | `admin-key` ⚠️ |
+| `USER_KEY` | **Yes** | API key that grants the `user` role (read-only access) | `user-key` ⚠️ |
+
+> ⚠️ If either key is not set, the server starts with an insecure default and prints a warning. **Always set these in any non-demo environment.**
+
+### Client (`client.py`)
+
+| Variable | Required | Description | Default |
+|---|---|---|---|
+| `ADMIN_KEY` | **Yes** | Must match the server's `ADMIN_KEY` | `admin-key` ⚠️ |
+| `MCP_SERVER_URL` | No | Base URL of the MCP server | `http://127.0.0.1:8000` |
+
+### AWS credentials
+
+The scanner uses `boto3` which follows the standard AWS credential chain. Set **one** of the following:
+
+| Method | Variables / Files |
+|---|---|
+| Environment variables | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` |
+| AWS CLI profile | `~/.aws/credentials` (via `aws configure`) |
+| IAM instance/task role | Automatic when running on EC2 / ECS — no variables needed |
+
+### Quick setup
+
+```bash
+cp .env.example .env
+# Open .env and fill in all values, then load them:
+source .env          # Linux/macOS
+# or set them manually on Windows:
+# set ADMIN_KEY=your-strong-key
+```
+
+A complete `.env` looks like:
+
+```
+ADMIN_KEY=your-strong-random-admin-key
+USER_KEY=your-strong-random-user-key
+MCP_SERVER_URL=http://127.0.0.1:8000
+
+# Optional — only if not using aws configure or an IAM role
+AWS_ACCESS_KEY_ID=AKIAxxxxxxxxxxx
+AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+AWS_DEFAULT_REGION=ap-south-1
+```
+
+---
+
 ## Setup
 
 **Requirements:** Python 3.11+, an AWS account with appropriate read permissions, and [Ollama](https://ollama.com) installed locally.
@@ -118,11 +173,11 @@ pip install -r requirements.txt
 # 3. Install Ollama and pull the model
 ollama pull llama3
 
-# 4. Configure credentials
+# 4. Configure environment variables (see section above)
 cp .env.example .env
-# Edit .env and set ADMIN_KEY, USER_KEY, and optionally AWS credentials
+# Edit .env and fill in ADMIN_KEY, USER_KEY, and optionally AWS credentials
 
-# 5. Configure AWS access (if not using IAM roles)
+# 5. Configure AWS access (if not using IAM roles or env vars)
 aws configure
 ```
 
@@ -132,11 +187,12 @@ aws configure
 
 ```bash
 # Terminal 1 — start the MCP server
-export ADMIN_KEY=your-admin-key
+export ADMIN_KEY=your-admin-key   # or load from .env
 export USER_KEY=your-user-key
 uvicorn server:app --reload --port 8000
 
 # Terminal 2 — start the interactive client
+export ADMIN_KEY=your-admin-key   # must match the server value
 python client.py
 ```
 
